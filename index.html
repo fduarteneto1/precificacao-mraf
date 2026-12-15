@@ -75,17 +75,30 @@ header button.pri:hover{background:var(--ind)}
 .leg{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:12.5px;color:var(--g700)}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid var(--g300)}
 .leg b{color:var(--g900)}
-.sims{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0}
-.sims:empty{display:none}
-.sims span{display:inline-flex;align-items:center;background:var(--w);border:1px solid var(--g200);border-radius:999px;padding:1px 2px 1px 4px;font-size:13px}
-.sims button{min-height:30px;border:0;padding:3px 10px;background:transparent;border-radius:999px}
+.tabs{background:var(--w);border-bottom:1px solid var(--g200)}
+.tabs .wrap{display:flex;gap:4px}
+.tabs button{border:0;border-radius:0;background:transparent;min-height:46px;padding:10px 14px;color:var(--g500);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{background:transparent;color:var(--g900)}
+.tabs button[aria-selected=true]{color:var(--g900);border-bottom-color:var(--g900);font-weight:600}
+.tabs .ct{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--g100);font-size:11.5px;font-weight:600;color:var(--g700)}
+.relh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:16px 18px 14px}
+.relh h2{font-size:15px}
+#tRel td:first-child{white-space:normal;min-width:180px}
+#tRel td.nm b{display:block;font-weight:600}
+#tRel td.nm span{font-size:12px;color:var(--g500)}
+#tRel .acts{display:flex;gap:4px;justify-content:flex-end}
+#tRel .acts button{min-height:32px;padding:4px 10px;font-size:13px}
+#tRel tr.on td{background:var(--ind)}
+.empty{padding:40px 18px;text-align:center;color:var(--g500)}
+.empty b{display:block;color:var(--g900);font-size:15px;margin-bottom:4px}
 </style>
+<nav class="tabs" role="tablist"><div class="wrap"><button role="tab" data-tab="sim" aria-selected="true">Simulador</button><button role="tab" data-tab="rel" aria-selected="false">Relatórios<span class="ct" id="relCt">0</span></button></div></nav>
+<div id="vSim">
 <section class="wrap">
 <div class="hero" id="hero"></div>
 <div class="card compc"><div class="comph"><h3 style="font-size:14px">Composição do preço por m²</h3><span class="note">Cada parcela em R$/m² no cenário atual</span></div>
 <div class="comp" id="comp"></div>
 <div class="leg" id="leg"></div></div>
-<div class="sims" id="sims"></div>
 </section>
 
 <style>
@@ -192,6 +205,12 @@ tr.tot td{font-weight:600;border-top:1px solid var(--g300);background:var(--g100
 <div class="scroll"><table id="tDre"></table></div>
 <p class="ft note" style="margin:0">IRPJ/CSLL como percentual simples sobre o lucro — estimativa; o cálculo real depende do lucro da empresa toda.</p></section>
 </div>
+</div>
+</div>
+
+<div id="vRel" class="wrap" style="display:none;padding-block:24px 48px">
+<section class="card" style="overflow:hidden"><div class="relh"><h2>Simulações salvas</h2><span class="note">Guardadas neste navegador · use “Salvar simulação” no Simulador para adicionar</span></div>
+<div id="relBody"></div></section>
 </div>
 
 <style>
@@ -349,9 +368,22 @@ function draw(){
   .map(([n,v,t])=>`<tr class="${t?'tot':''}"><td>${n}</td><td class="${v<0&&t?'neg':''}">${R0(v)}</td><td>${r2(v/S.prod)}</td><td>${P(v/rb)}</td></tr>`).join('')+'</tbody>';
  drawSims();
 }
+function calcFor(st){const o=S;S=Object.assign(clone(D),clone(st));try{return{c:calc(S.preco,S.prod),s:S}}finally{S=o}}
 function drawSims(){
  const L=ls.get(SK)||[];
- $('sims').innerHTML=L.length?'<span class="note" style="border:0;background:none;padding:0">Simulações salvas</span>'+L.map((s,i)=>`<span><button data-load="${i}">${esc(s.nome)}</button><button aria-label="Excluir ${esc(s.nome)}" data-rm="${i}">✕</button></span>`).join(''):'';
+ $('relCt').textContent=L.length;
+ if(!L.length){$('relBody').innerHTML='<div class="empty"><b>Nenhuma simulação salva ainda</b>Monte o cenário no Simulador e clique em “Salvar simulação”.</div>';return}
+ $('relBody').innerHTML='<div class="scroll"><table id="tRel"><thead><tr><th>Simulação</th><th>Preço R$/m²</th><th>Produção m²/mês</th><th>Custo R$/m²</th><th>Margem R$/m²</th><th>Margem %</th><th>Lucro no mês</th><th>Meta</th><th></th></tr></thead><tbody>'+
+ L.map((x,i)=>{const{c,s}=calcFor(x.S),ok=c.pct>=s.meta/100;const dt=x.d?new Date(x.d).toLocaleDateString('pt-BR'):'';
+  return`<tr class="${x.nome===curName?'on':''}"><td class="nm"><b>${esc(x.nome)}</b>${dt?`<span>Salva em ${dt}</span>`:''}</td><td>${r2(s.preco)}</td><td>${N(s.prod)}</td><td>${r2(c.custo)}</td><td class="${c.mg<0?'neg':''}">${r2(c.mg)}</td><td>${P(c.pct)}</td><td class="${c.lucro<0?'neg':''}">${R0(c.lucro)}</td><td><span class="pill ${ok?'ok':'no'}">${ok?'Atingida':'Abaixo'}</span></td><td><div class="acts"><button data-load="${i}">Abrir</button><button data-pdf="${i}">PDF</button><button class="x" aria-label="Excluir ${esc(x.nome)}" title="Excluir" data-rm="${i}">✕</button></div></td></tr>`}).join('')+'</tbody></table></div>';
+}
+function tab(t){
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+ $('vSim').style.display=t==='sim'?'':'none';$('vRel').style.display=t==='rel'?'':'none';
+ document.querySelector('header .top').style.visibility=t==='sim'?'':'hidden';
+ if(t==='rel')drawSims();
+ try{history.replaceState(null,'',t==='rel'?'#relatorios':location.pathname+location.search)}catch(e){}
+ scrollTo(0,0);
 }
 
 document.addEventListener('input',e=>{
@@ -369,12 +401,13 @@ document.addEventListener('click',e=>{
  if(d.add){S[d.add].push(d.add==='imp'?{n:'',a:0,b:100}:d.add==='mat'?{n:'',c:0,u:'kg',p:0}:{n:'',v:0});drawInputs();draw();const L=$('L-'+d.add).lastElementChild;L&&L.querySelector('input').focus()}
  else if(d.del){S[d.del].splice(+d.i,1);drawInputs();draw()}
  else if(d.cm){S.cm=d.cm;drawTog();draw()}
- else if(d.load){const s=(ls.get(SK)||[])[+d.load];if(s){S=Object.assign(clone(D),clone(s.S));curName=s.nome;drawInputs();draw();toast('Simulação carregada')}}
+ else if(d.tab){tab(d.tab)}
+ else if(d.load||d.pdf){const s=(ls.get(SK)||[])[+(d.load||d.pdf)];if(s){S=Object.assign(clone(D),clone(s.S));curName=s.nome;drawInputs();draw();if(d.pdf)$('bPdf').click();else{tab('sim');toast('Simulação carregada')}}}
  else if(d.rm){const L=ls.get(SK)||[];L.splice(+d.rm,1);ls.set(SK,L);drawSims()}
  else if(b.id==='bReset'){S=clone(D);drawInputs();draw();toast('Valores do quadro restaurados')}
  else if(b.id==='bSalvar'){$('dlg').style.display='grid';$('dNome').value='';$('dNome').focus()}
  else if(b.id==='dNo'){$('dlg').style.display='none'}
- else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,S:clone(S)});curName=n;ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva neste navegador')}
+ else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,d:new Date().toISOString(),S:clone(S)});curName=n;ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva — veja na aba Relatórios')}
  else if(b.id==='bCopiar'){
   const c=calc(S.preco,S.prod);
   const txt=`Precificação MRAF — ${N(S.prod)} m²/mês a ${R(S.preco)}/m²\n`+Object.keys(NM).map(k=>`${NM[k]}: ${R(c.it[k])}/m²`).join('\n')+`\nCusto total: ${R(c.custo)}/m²\nMargem bruta: ${R(c.mg)}/m² (${P(c.pct)})\nLucro bruto no mês: ${R0(c.lucro)}\nPonto de equilíbrio: ${isFinite(c.be)?N(c.be)+' m²/mês':'—'}\nPreço para meta de ${fi(S.meta)}%: ${isFinite(c.pmin)?R(c.pmin):'—'}/m²`;
@@ -425,6 +458,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('pNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('pOk').click();if(e.key==='Escape')$('pNo').click()});
 $('dNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('dOk').click();if(e.key==='Escape')$('dNo').click()});
 drawInputs();draw();
+if(location.hash==='#relatorios')tab('rel');
 }
 </script>
 </body>
