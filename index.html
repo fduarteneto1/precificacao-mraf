@@ -89,6 +89,12 @@ header button.pri:hover{background:var(--ind)}
 #tRel .acts{display:flex;gap:4px;justify-content:flex-end}
 #tRel .acts button{min-height:32px;padding:4px 10px;font-size:13px}
 #tRel tr.on td{background:var(--ind)}
+.relst{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 18px;border-top:1px solid var(--g200);background:#FCFCFD;font-size:13px;color:var(--g700)}
+.relst:empty{display:none}
+.relst input{width:220px;min-height:34px}
+.relst button{min-height:34px;padding:4px 12px;font-size:13px}
+.relst .dot{width:8px;height:8px;border-radius:50%;background:var(--g900);display:inline-block;margin-right:2px}
+.relst .warn{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .empty{padding:40px 18px;text-align:center;color:var(--g500)}
 .empty b{display:block;color:var(--g900);font-size:15px;margin-bottom:4px}
 </style>
@@ -209,7 +215,8 @@ tr.tot td{font-weight:600;border-top:1px solid var(--g300);background:var(--g100
 </div>
 
 <div id="vRel" class="wrap" style="display:none;padding-block:24px 48px">
-<section class="card" style="overflow:hidden"><div class="relh"><h2>Simulações salvas</h2><span class="note">Guardadas neste navegador · use “Salvar simulação” no Simulador para adicionar</span></div>
+<section class="card" style="overflow:hidden"><div class="relh"><h2>Simulações salvas</h2><span class="note">Use “Salvar simulação” no Simulador para adicionar</span></div>
+<div class="relst" id="relSt"></div>
 <div id="relBody"></div></section>
 </div>
 
@@ -368,9 +375,55 @@ function draw(){
   .map(([n,v,t])=>`<tr class="${t?'tot':''}"><td>${n}</td><td class="${v<0&&t?'neg':''}">${R0(v)}</td><td>${r2(v/S.prod)}</td><td>${P(v/rb)}</td></tr>`).join('')+'</tbody>';
  drawSims();
 }
+// ===== Planilha Google (Apps Script) =====
+const API='';// URL do App da Web do Apps Script
+const PK='bkp-mraf-senha';
+let SIMS=[],cloud=false,relMsg='';
+const senha=()=>ls.get(PK);
+const api=(acao,x)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({acao,senha:senha()},x||{}))}).then(r=>r.json());
+const localSims=()=>ls.get(SK)||[];
+const newId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function kFor(st){const{c,s}=calcFor(st);return{preco:s.preco,prod:s.prod,custo:c.custo,mg:c.mg,pct:c.pct,lucro:c.lucro,meta:s.meta,ok:c.pct>=s.meta/100}}
+async function loadSims(){
+ if(!API||!senha()){cloud=false;SIMS=localSims();drawSims();return}
+ relMsg='Carregando da planilha…';drawSims();
+ try{const r=await api('listar');
+  if(r.ok){cloud=true;SIMS=r.sims;relMsg=''}
+  else{cloud=false;SIMS=localSims();if(r.erro==='senha'){try{localStorage.removeItem(PK)}catch(e){}relMsg='Senha incorreta. Tente de novo.'}else relMsg='Erro da planilha: '+r.erro}
+ }catch(e){cloud=false;SIMS=localSims();relMsg='Sem conexão com a planilha — mostrando só as salvas neste navegador.'}
+ drawSims();
+}
+async function saveSim(n){
+ const sim={id:newId(),nome:n,d:new Date().toISOString(),S:clone(S)};
+ if(API&&senha()){try{const r=await api('salvar',{sim:Object.assign({k:kFor(sim.S)},sim)});if(r.ok){toast('Simulação salva na planilha');loadSims();return}}catch(e){}}
+ const L=localSims();L.push(sim);ls.set(SK,L);
+ toast(API?(senha()?'Sem conexão — salva só neste navegador':'Salva só neste navegador — conecte à planilha em Relatórios'):'Simulação salva neste navegador');
+ loadSims();
+}
+async function delSim(i){
+ const x=SIMS[i];if(!x)return;
+ if(cloud){try{const r=await api('excluir',{id:x.id});if(!r.ok)throw 0;toast('Simulação excluída da planilha')}catch(e){toast('Não foi possível excluir — verifique a conexão')}}
+ else{const L=localSims();L.splice(i,1);ls.set(SK,L)}
+ loadSims();
+}
+async function sendLocal(){
+ const L=localSims(),rest=[];relMsg='Enviando…';drawSims();
+ for(const x of L){try{const r=await api('salvar',{sim:{id:x.id||newId(),nome:x.nome,d:x.d||new Date().toISOString(),S:x.S,k:kFor(x.S)}});if(!r.ok)rest.push(x)}catch(e){rest.push(x)}}
+ ls.set(SK,rest);relMsg=rest.length?rest.length+' não foram enviadas — tente de novo.':'';
+ toast(rest.length?'Envio incompleto':'Simulações enviadas para a planilha');loadSims();
+}
+function drawRelSt(){
+ let h='';
+ if(API&&!senha())h=`<span>Conecte-se à planilha da equipe para salvar e ver as simulações em qualquer computador.</span><input type="password" id="relSenha" placeholder="Senha da equipe" autocomplete="current-password"><button id="bEntrar">Conectar</button>`;
+ else if(cloud){const n=localSims().length;h=`<span><i class="dot"></i> Conectado à planilha da equipe</span><button id="bAtual">Atualizar</button><button id="bSair">Desconectar</button>`+(n?`<div class="warn"><span>${n} simulaç${n>1?'ões estão':'ão está'} salva${n>1?'s':''} só neste navegador.</span><button id="bEnviar">Enviar para a planilha</button></div>`:'')}
+ else if(!API)h='<span>Salvas só neste navegador.</span>';
+ if(relMsg)h+=`<div class="warn"><b>${esc(relMsg)}</b></div>`;
+ $('relSt').innerHTML=h;
+}
 function calcFor(st){const o=S;S=Object.assign(clone(D),clone(st));try{return{c:calc(S.preco,S.prod),s:S}}finally{S=o}}
 function drawSims(){
- const L=ls.get(SK)||[];
+ drawRelSt();
+ const L=SIMS;
  $('relCt').textContent=L.length;
  if(!L.length){$('relBody').innerHTML='<div class="empty"><b>Nenhuma simulação salva ainda</b>Monte o cenário no Simulador e clique em “Salvar simulação”.</div>';return}
  $('relBody').innerHTML='<div class="scroll"><table id="tRel"><thead><tr><th>Simulação</th><th>Preço R$/m²</th><th>Produção m²/mês</th><th>Custo R$/m²</th><th>Margem R$/m²</th><th>Margem %</th><th>Lucro no mês</th><th>Meta</th><th></th></tr></thead><tbody>'+
@@ -381,7 +434,7 @@ function tab(t){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
  $('vSim').style.display=t==='sim'?'':'none';$('vRel').style.display=t==='rel'?'':'none';
  document.querySelector('header .top').style.visibility=t==='sim'?'':'hidden';
- if(t==='rel')drawSims();
+ if(t==='rel')loadSims();
  try{history.replaceState(null,'',t==='rel'?'#relatorios':location.pathname+location.search)}catch(e){}
  scrollTo(0,0);
 }
@@ -402,12 +455,16 @@ document.addEventListener('click',e=>{
  else if(d.del){S[d.del].splice(+d.i,1);drawInputs();draw()}
  else if(d.cm){S.cm=d.cm;drawTog();draw()}
  else if(d.tab){tab(d.tab)}
- else if(d.load||d.pdf){const s=(ls.get(SK)||[])[+(d.load||d.pdf)];if(s){S=Object.assign(clone(D),clone(s.S));curName=s.nome;drawInputs();draw();if(d.pdf)$('bPdf').click();else{tab('sim');toast('Simulação carregada')}}}
- else if(d.rm){const L=ls.get(SK)||[];L.splice(+d.rm,1);ls.set(SK,L);drawSims()}
+ else if(d.load||d.pdf){const s=SIMS[+(d.load||d.pdf)];if(s){S=Object.assign(clone(D),clone(s.S));curName=s.nome;drawInputs();draw();if(d.pdf)$('bPdf').click();else{tab('sim');toast('Simulação carregada')}}}
+ else if(d.rm){delSim(+d.rm)}
+ else if(b.id==='bEntrar'){const v=$('relSenha').value;if(v){ls.set(PK,v);relMsg='';loadSims()}}
+ else if(b.id==='bSair'){try{localStorage.removeItem(PK)}catch(e){}relMsg='';loadSims()}
+ else if(b.id==='bAtual'){loadSims()}
+ else if(b.id==='bEnviar'){sendLocal()}
  else if(b.id==='bReset'){S=clone(D);drawInputs();draw();toast('Valores do quadro restaurados')}
  else if(b.id==='bSalvar'){$('dlg').style.display='grid';$('dNome').value='';$('dNome').focus()}
  else if(b.id==='dNo'){$('dlg').style.display='none'}
- else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,d:new Date().toISOString(),S:clone(S)});curName=n;ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva — veja na aba Relatórios')}
+ else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));curName=n;$('dlg').style.display='none';saveSim(n)}
  else if(b.id==='bCopiar'){
   const c=calc(S.preco,S.prod);
   const txt=`Precificação MRAF — ${N(S.prod)} m²/mês a ${R(S.preco)}/m²\n`+Object.keys(NM).map(k=>`${NM[k]}: ${R(c.it[k])}/m²`).join('\n')+`\nCusto total: ${R(c.custo)}/m²\nMargem bruta: ${R(c.mg)}/m² (${P(c.pct)})\nLucro bruto no mês: ${R0(c.lucro)}\nPonto de equilíbrio: ${isFinite(c.be)?N(c.be)+' m²/mês':'—'}\nPreço para meta de ${fi(S.meta)}%: ${isFinite(c.pmin)?R(c.pmin):'—'}/m²`;
@@ -457,7 +514,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 });
 $('pNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('pOk').click();if(e.key==='Escape')$('pNo').click()});
 $('dNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('dOk').click();if(e.key==='Escape')$('dNo').click()});
-drawInputs();draw();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='relSenha')$('bEntrar').click()});
+drawInputs();draw();loadSims();
 if(location.hash==='#relatorios')tab('rel');
 }
 </script>
