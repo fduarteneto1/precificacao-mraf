@@ -101,7 +101,8 @@ label input,label select{margin-top:5px;color:var(--g900)}
 .rows{display:grid;gap:6px}
 .row{display:grid;gap:6px;align-items:center}
 .r-imp{grid-template-columns:minmax(0,1.4fr) 1fr 1fr auto}
-.r-mat{grid-template-columns:minmax(0,1.6fr) 1fr .9fr 1fr auto}
+.r-mat{grid-template-columns:minmax(0,1.5fr) .9fr 1.1fr 1.1fr auto}
+.suf{position:relative}.suf input{padding-right:34px}.suf span{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:11.5px;color:var(--g500);pointer-events:none}
 .r-fix{grid-template-columns:minmax(0,2fr) 1fr auto}
 .hd{font-size:12px;color:var(--g500);font-weight:600;margin-bottom:2px}
 .add{margin-top:10px;min-height:32px;padding:4px 12px;font-size:13px;border-style:dashed;color:var(--g700)}
@@ -208,17 +209,18 @@ tr.tot td{font-weight:600;border-top:1px solid var(--g300);background:var(--g100
 {
 const D={preco:15,prod:40000,meta:25,perdas:0,ircs:34,
 imp:[{n:'PIS',a:1.65,b:100},{n:'COFINS',a:7.6,b:100},{n:'ISS',a:5,b:50}],
-mat:[{n:'Emulsão RC-1C',c:1,u:'L',p:5.4},{n:'Pó de pedra',c:9,u:'kg',p:60},{n:'Pedrisco',c:3,u:'kg',p:80},{n:'Frete agregados',c:12,u:'kg',p:45},{n:'Cal',c:0.04,u:'kg',p:1000}],
+mat:[{n:'Emulsão RC-1C',c:1,u:'L',p:5.4},{n:'Pó de pedra',c:9,u:'kg',p:60},{n:'Pedrisco',c:3,u:'kg',p:80},{n:'Frete agregados',c:12,u:'kg',p:45},{n:'Cal',c:0.04,u:'sc',p:20}],
 folha:35000,enc:1.6,alim:21600,cm:'fixo',combMes:10000,combL:0.3,combP:6.5,
 fix:[{n:'Aluguel',v:5000},{n:'Energia',v:500},{n:'Água',v:300},{n:'Internet',v:200},{n:'Mercado',v:1000}],
 eq:[{n:'Usina de microrrevestimento',v:0},{n:'Pá carregadeira',v:0},{n:'Caminhão-pipa',v:0},{n:'Vassoura mecânica',v:0}],
 out:[{n:'Rateio administração central',v:0},{n:'Mobilização (rateio mensal)',v:0}],
 cenProd:[30000,40000,50000,60000,70000,80000],cenPreco:[12,13,14,15,16,17]};
-const U={L:{f:1,t:'R$/L'},kg:{f:.001,t:'R$/t'},t:{f:1,t:'R$/t'},m3:{f:1,t:'R$/m³'},un:{f:1,t:'R$/un'}};
+const U={L:{f:1,t:'R$/L'},kg:{f:.001,t:'R$/t'},t:{f:1,t:'R$/t'},m3:{f:1,t:'R$/m³'},sc:{f:1/20,t:'R$/sc'},un:{f:1,t:'R$/un'}};
 const KEY='bkp-mraf-v1',SK='bkp-mraf-sims-v1';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=Object.assign(clone(D),ls.get(KEY)||{});
+S.mat.forEach(x=>{if(/^cal$/i.test(x.n.trim())&&x.u==='kg'){x.u='sc';x.p=+(x.p/50).toFixed(4)}});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=s=>{s=String(s).trim().replace(/\s|R\$|%/g,'');if(!s)return 0;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const v=parseFloat(s);return isFinite(v)?v:0};
@@ -252,7 +254,7 @@ function rowsHTML(k){
  return S[k].map((x,i)=>k==='imp'
  ?`<div class="row r-imp"><input aria-label="Tributo" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Alíquota" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="a" value="${fi(x.a)}"><input aria-label="Base" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="b" value="${fi(x.b)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`
  :k==='mat'
- ?`<div class="row r-mat"><input aria-label="Item" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Consumo" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="c" value="${fi(x.c)}"><select aria-label="Unidade" data-l="${k}" data-i="${i}" data-f="u">${Object.keys(U).map(u=>`<option ${u===x.u?'selected':''} value="${u}">${u==='m3'?'m³':u}</option>`).join('')}</select><input aria-label="Preço ${U[x.u].t}" title="${U[x.u].t}" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="p" value="${fi(x.p)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`
+ ?`<div class="row r-mat"><input aria-label="Item" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Consumo" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="c" value="${fi(x.c)}"><select aria-label="Unidade" data-l="${k}" data-i="${i}" data-f="u">${Object.keys(U).map(u=>`<option ${u===x.u?'selected':''} value="${u}">${u==='m3'?'m³':u==='sc'?'kg (sc)':u}</option>`).join('')}</select><div class="suf"><input aria-label="Preço ${U[x.u].t}" title="${U[x.u].t}" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="p" value="${fi(x.p)}"><span>${U[x.u].t.slice(2)}</span></div><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`
  :`<div class="row r-fix"><input aria-label="Item" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Valor mensal" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="v" value="${fi(x.v)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`).join('');
 }
 function drawInputs(){
@@ -272,7 +274,7 @@ function draw(){
  const c=calc(S.preco,S.prod);
  $('hp').textContent='Preço';
  $('impTot').textContent=`Carga total: ${P(c.tx)} da receita = ${R(c.it.imp)}/m²`;
- $('matTot').textContent=`Material: ${R(c.it.mat)}/m²`+(S.perdas?` (com ${fi(S.perdas)}% de perdas)`:'')+' · preço em R$/L, R$/t ou R$/m³ conforme a unidade';
+ $('matTot').textContent=`Material: ${R(c.it.mat)}/m²`+(S.perdas?` (com ${fi(S.perdas)}% de perdas)`:'')+' · preço em R$/L, R$/t, R$/m³ ou R$/sc (saco de 20 kg) conforme a unidade';
  $('moTot').textContent=`Folha com encargos + alimentação: ${R0(S.folha*S.enc+S.alim)}/mês`;
  $('fixTot').textContent=`Total: ${R0(sum(S.fix))}/mês`;
  $('eqTot').textContent=`Total: ${R0(sum(S.eq))}/mês`;
@@ -313,7 +315,7 @@ function drawSims(){
 document.addEventListener('input',e=>{
  const t=e.target,d=t.dataset;
  if(d.k){S[d.k]=num(t.value)}
- else if(d.l){const it=S[d.l][+d.i];it[d.f]=d.f==='n'||d.f==='u'?t.value:num(t.value);if(d.f==='u'){t.nextElementSibling.title=U[t.value].t}}
+ else if(d.l){const it=S[d.l][+d.i];it[d.f]=d.f==='n'||d.f==='u'?t.value:num(t.value);if(d.f==='u'){const w=t.nextElementSibling;w.firstChild.title=U[t.value].t;w.lastChild.textContent=U[t.value].t.slice(2)}}
  else if(t.id==='cenProd'){const a=t.value.split(/[;\s]+/).map(num).filter(v=>v>0);if(a.length)S.cenProd=a}
  else if(t.id==='cenPreco'){const a=t.value.split(/;\s*|\s+/).map(num).filter(v=>v>0);if(a.length)S.cenPreco=a}
  else return;
