@@ -53,7 +53,7 @@ header button.pri:hover{background:var(--ind)}
 </style>
 <header><div class="wrap">
 <div class="brand"><div class="mark">BKP</div><div><div class="eyebrow">BKP Construtora · Microrrevestimento asfáltico a frio</div><h1>Precificação de MRAF</h1></div></div>
-<div class="top"><button id="bSalvar" class="pri">Salvar simulação</button><button id="bCopiar">Copiar resumo</button><button id="bReset">Restaurar padrão</button></div>
+<div class="top"><button id="bPdf" class="pri">Gerar PDF</button><button id="bSalvar">Salvar simulação</button><button id="bCopiar">Copiar resumo</button><button id="bReset">Restaurar padrão</button></div>
 </div></header>
 
 <style>
@@ -196,13 +196,54 @@ tr.tot td{font-weight:600;border-top:1px solid var(--g300);background:var(--g100
 
 <style>
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--g900);color:var(--w);padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 8px 24px rgba(17,24,39,.2)}
-#dlg{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;place-items:center;padding:16px}
-#dlg>div{background:var(--w);border-radius:12px;padding:22px;width:min(100%,400px);box-shadow:0 20px 50px rgba(17,24,39,.25)}
-#dlg h2{font-size:16px;margin-bottom:14px}
-#dlg button.pri{background:var(--g900);border-color:var(--g900);color:var(--w)}
+.dlg{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;place-items:center;padding:16px;z-index:5}
+.dlg>div{background:var(--w);border-radius:12px;padding:22px;width:min(100%,400px);box-shadow:0 20px 50px rgba(17,24,39,.25)}
+.dlg h2{font-size:16px;margin-bottom:14px}
+.dlg textarea{font:inherit;font-size:14px;width:100%;margin-top:5px;border:1px solid var(--g300);border-radius:8px;padding:8px 10px;resize:vertical;color:var(--g900)}
+.dlg textarea:focus{outline:0;border-color:var(--g900);box-shadow:0 0 0 3px var(--ind)}
+.dlg button.pri{background:var(--g900);border-color:var(--g900);color:var(--w)}
 </style>
 <div id="toast"></div>
-<div id="dlg"><div><h2>Salvar simulação</h2><label>Nome<input id="dNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
+<div id="rep"></div>
+<style>
+#rep{display:none}
+@media print{
+@page{size:A4;margin:12mm 12mm 14mm}
+html,body{background:#fff!important}
+body>*:not(#rep){display:none!important}
+#rep{display:block;color:#111827;font-size:9.5pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#rep .rh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:12px}
+#rep .rh .mk{display:inline-grid;place-items:center;width:30px;height:30px;background:#111827;color:#fff;border-radius:6px;font-weight:700;font-size:8.5pt;margin-right:10px;vertical-align:middle}
+#rep h1{font-size:15pt;display:inline;vertical-align:middle}
+#rep .ey{font-size:7.5pt;color:#6B7280;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+#rep .meta{text-align:right;font-size:8.5pt;color:#374151}
+#rep h2{font-size:10.5pt;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid #E5E7EB}
+#rep .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#rep .kp div{border:1px solid #E5E7EB;border-radius:6px;padding:7px 8px}
+#rep .kp div.hl{background:#EEF2FF;border-color:#E0E7FF}
+#rep .kp b{display:block;font-size:12.5pt;margin:2px 0}
+#rep .kp span{font-size:7.5pt;color:#6B7280}
+#rep .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#rep table{font-size:8.5pt;width:100%}
+#rep th,#rep td{padding:3.5px 5px;white-space:normal;border-bottom:1px solid #E5E7EB}
+#rep thead th{font-size:7.5pt;background:#F3F4F6;color:#374151}
+#rep tbody tr:hover td{background:none}
+#rep .mx td.ok{background:#EEF2FF}
+#rep .mx td.bad{background:#374151;color:#fff}
+#rep .mx td.cur{box-shadow:inset 0 0 0 1.5px #111827}
+#rep .bar{display:flex;gap:1.5px;height:9px;border-radius:5px;overflow:hidden;margin:6px 0 6px;border:1px solid #E5E7EB}
+#rep .obs{border:1px solid #E5E7EB;border-radius:6px;padding:8px 10px;white-space:pre-wrap;background:#F3F4F6}
+#rep section{break-inside:avoid}
+#rep .ft{margin-top:14px;font-size:7.5pt;color:#6B7280;border-top:1px solid #E5E7EB;padding-top:6px}
+}
+</style>
+<div id="dlgP" class="dlg"><div><h2>Gerar PDF da simulação</h2>
+<div style="display:grid;gap:12px"><label>Título<input id="pNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
+<label>Obra / cliente (opcional)<input id="pCli" placeholder="Ex.: MT-130 — trecho Primavera do Leste"></label>
+<label>Observações (opcional)<textarea id="pObs" rows="3" placeholder="Premissas, validade, condições…"></textarea></label></div>
+<p class="note" id="pFrame" style="display:none;margin:12px 0 0">Aqui no Claude o navegador bloqueia a impressão. Abra a ferramenta pelo link do GitHub (fduarteneto1.github.io/precificacao-mraf) para gerar o PDF.</p>
+<div class="top" style="margin-top:16px;justify-content:flex-end"><button id="pNo">Cancelar</button><button class="pri" id="pOk">Gerar PDF</button></div></div></div>
+<div id="dlg" class="dlg"><div><h2>Salvar simulação</h2><label>Nome<input id="dNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
 <div class="top" style="margin-top:16px;justify-content:flex-end"><button id="dNo">Cancelar</button><button class="pri" id="dOk">Salvar</button></div></div></div>
 
 <script>
@@ -216,6 +257,7 @@ eq:[{n:'Usina de microrrevestimento',v:0},{n:'Pá carregadeira',v:0},{n:'Caminh�
 out:[{n:'Rateio administração central',v:0},{n:'Mobilização (rateio mensal)',v:0}],
 cenProd:[30000,40000,50000,60000,70000,80000],cenPreco:[12,13,14,15,16,17]};
 const U={L:{f:1,t:'R$/L'},kg:{f:.001,t:'R$/t'},t:{f:1,t:'R$/t'},m3:{f:1,t:'R$/m³'},sc:{f:1/20,t:'R$/sc'},un:{f:1,t:'R$/un'}};
+let curName='';
 const KEY='bkp-mraf-v1',SK='bkp-mraf-sims-v1';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -327,18 +369,60 @@ document.addEventListener('click',e=>{
  if(d.add){S[d.add].push(d.add==='imp'?{n:'',a:0,b:100}:d.add==='mat'?{n:'',c:0,u:'kg',p:0}:{n:'',v:0});drawInputs();draw();const L=$('L-'+d.add).lastElementChild;L&&L.querySelector('input').focus()}
  else if(d.del){S[d.del].splice(+d.i,1);drawInputs();draw()}
  else if(d.cm){S.cm=d.cm;drawTog();draw()}
- else if(d.load){const s=(ls.get(SK)||[])[+d.load];if(s){S=Object.assign(clone(D),clone(s.S));drawInputs();draw();toast('Simulação carregada')}}
+ else if(d.load){const s=(ls.get(SK)||[])[+d.load];if(s){S=Object.assign(clone(D),clone(s.S));curName=s.nome;drawInputs();draw();toast('Simulação carregada')}}
  else if(d.rm){const L=ls.get(SK)||[];L.splice(+d.rm,1);ls.set(SK,L);drawSims()}
  else if(b.id==='bReset'){S=clone(D);drawInputs();draw();toast('Valores do quadro restaurados')}
  else if(b.id==='bSalvar'){$('dlg').style.display='grid';$('dNome').value='';$('dNome').focus()}
  else if(b.id==='dNo'){$('dlg').style.display='none'}
- else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,S:clone(S)});ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva neste navegador')}
+ else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,S:clone(S)});curName=n;ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva neste navegador')}
  else if(b.id==='bCopiar'){
   const c=calc(S.preco,S.prod);
   const txt=`Precificação MRAF — ${N(S.prod)} m²/mês a ${R(S.preco)}/m²\n`+Object.keys(NM).map(k=>`${NM[k]}: ${R(c.it[k])}/m²`).join('\n')+`\nCusto total: ${R(c.custo)}/m²\nMargem bruta: ${R(c.mg)}/m² (${P(c.pct)})\nLucro bruto no mês: ${R0(c.lucro)}\nPonto de equilíbrio: ${isFinite(c.be)?N(c.be)+' m²/mês':'—'}\nPreço para meta de ${fi(S.meta)}%: ${isFinite(c.pmin)?R(c.pmin):'—'}/m²`;
   navigator.clipboard.writeText(txt).then(()=>toast('Resumo copiado'),()=>toast('Não foi possível copiar'));
  }
 });
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+function report(){
+ const c=calc(S.preco,S.prod),ok=c.pct>=S.meta/100,now=new Date();
+ const tit=$('pNome').value.trim()||'Simulação de precificação',cli=$('pCli').value.trim(),obs=$('pObs').value.trim();
+ const tb=(h,rows,cls='')=>`<table class="${cls}"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ const kp=[['Custo total',R(c.custo),'por m²'],['Margem bruta',R(c.mg),`${P(c.pct)} · meta ${fi(S.meta)}%`,1],['Lucro bruto no mês',R0(c.lucro),'antes de IRPJ/CSLL'],['Ponto de equilíbrio',isFinite(c.be)?N(c.be)+' m²':'—','por mês'],['Preço para a meta',isFinite(c.pmin)?R(c.pmin):'—','por m²']];
+ const parts=Object.entries(c.it).concat([['mg',Math.max(c.mg,0)]]),tot=parts.reduce((a,[,v])=>a+v,0)||1;
+ const fixL=(t,a)=>a.filter(x=>+x.v).map(x=>[esc(x.n||t),R0(x.v)]);
+ const fixRows=[...fixL('Estrutura',S.fix),...fixL('Equipamento',S.eq),...fixL('Outros',S.out)];
+ const comb=S.cm==='var'?`${fi(S.combL)} L/m² × ${R(S.combP)}/L`:`${R0(S.combMes)}/mês (valor fixo)`;
+ $('rep').innerHTML=`
+<div class="rh"><div><div class="ey">BKP Construtora · Microrrevestimento asfáltico a frio</div><span class="mk">BKP</span><h1>${esc(tit)}</h1>${cli?`<div style="margin-top:4px;color:#374151">${esc(cli)}</div>`:''}</div>
+<div class="meta">Emitido em ${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}<br>Preço ${R(S.preco)}/m² · Produção ${N(S.prod)} m²/mês</div></div>
+<section><div class="kp">${kp.map(([l,v,s,h])=>`<div class="${h?'hl':''}"><span>${l}</span><b>${v}</b><span>${h?(ok?'Meta atingida · ':'Abaixo da meta · '):''}${s}</span></div>`).join('')}</div></section>
+<section><h2>Composição do preço por m²</h2>
+<div class="bar">${parts.map(([k,v])=>v>0?`<div style="width:${v/tot*100}%;background:${CO[k]}"></div>`:'').join('')}</div>
+${tb(['Parcela','R$/m²','% do preço','R$ no mês'],parts.map(([k,v])=>[k==='mg'?'<b>Margem bruta</b>':NM[k],r2(k==='mg'?c.mg:v),P((k==='mg'?c.mg:v)/S.preco),R0((k==='mg'?c.mg:v)*S.prod)]))}</section>
+<div class="two">
+<section><h2>Materiais por m²</h2>${tb(['Item','Consumo/m²','Preço','R$/m²'],S.mat.map(x=>{const u=U[x.u]||U.un;return[esc(x.n),fi(x.c)+' '+(x.u==='sc'?'kg':x.u==='m3'?'m³':x.u),R(x.p)+u.t.slice(2),r2(x.c*x.p*u.f*(1+S.perdas/100))]}))}
+${S.perdas?`<p class="ey" style="text-transform:none;letter-spacing:0;margin:4px 0 0">Inclui ${fi(S.perdas)}% de perdas</p>`:''}</section>
+<section><h2>Impostos sobre a receita</h2>${tb(['Tributo','Alíquota','Base','Efetivo'],S.imp.map(x=>[esc(x.n),fi(x.a)+'%',fi(x.b)+'%',P(x.a*x.b/1e4)]).concat([['<b>Total</b>','','',`<b>${P(c.tx)}</b>`]]))}
+<p style="margin:4px 0 0;font-size:8pt;color:#6B7280">IRPJ + CSLL estimado: ${fi(S.ircs)}% sobre o lucro</p></section>
+</div>
+<div class="two" style="grid-template-columns:1fr 1.25fr">
+<section><h2>Custos mensais</h2>${tb(['Item','R$/mês'],[['Mão de obra (folha × '+fi(S.enc)+' + alimentação)',R0(S.folha*S.enc+S.alim)],[S.cm==='var'?'Combustível ('+comb+')':'Combustível',S.cm==='var'?R0(S.combL*S.combP*S.prod):R0(S.combMes)],...fixRows])}</section>
+<section><h2>DRE do mês</h2>${$('tDre').outerHTML.replace('% receita bruta','% receita')}</section>
+</div>
+<section><h2>Custo por m² em cada produção (preço ${R(S.preco)}/m²)</h2>${$('tCen').outerHTML}</section>
+<section><h2>Margem bruta por preço e produção</h2>${$('tMx').outerHTML}
+<p style="margin:4px 0 0;font-size:7.5pt;color:#6B7280">Fundo lilás: atinge a meta de ${fi(S.meta)}% · fundo escuro: prejuízo · contorno: cenário atual</p></section>
+${obs?`<section><h2>Observações</h2><div class="obs">${esc(obs)}</div></section>`:''}
+<div class="ft">Estimativa gerencial para apoio à precificação. IRPJ/CSLL calculado como percentual simples sobre o lucro; o valor real depende do resultado da empresa.</div>`;
+ const old=document.title;document.title=('Precificação MRAF - '+tit+' - '+now.toLocaleDateString('pt-BR').replace(/\//g,'-')).replace(/[\\/:*?"<>|]/g,'');
+ addEventListener('afterprint',()=>{document.title=old},{once:true});
+ setTimeout(()=>{try{window.print()}catch(e){toast('Não foi possível abrir a impressão')}},50);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='bPdf'){$('pNome').value=curName;$('pFrame').style.display=inFrame?'':'none';$('dlgP').style.display='grid';$('pNome').focus()}
+ else if(b.id==='pNo'){$('dlgP').style.display='none'}
+ else if(b.id==='pOk'){$('dlgP').style.display='none';report()}
+});
+$('pNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('pOk').click();if(e.key==='Escape')$('pNo').click()});
 $('dNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('dOk').click();if(e.key==='Escape')$('dNo').click()});
 drawInputs();draw();
 }
