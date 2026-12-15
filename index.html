@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Precificação MRAF</title>
+<meta name="claude:search" content="Calculadora de precificação de microrrevestimento asfáltico a frio por metro quadrado. O usuário ajusta preço, impostos, consumo de materiais, mão de obra, combustível, estrutura e equipamentos e vê custo, margem, ponto de equilíbrio e cenários de produção e preço. Visual branco e preto com destaque vermelho, tabelas de cenários e barra de composição de custo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ede9);--mut:light-dark(#666,#a99f99);--line:light-dark(#e4e1df,#2e2622);--soft:light-dark(#f6f4f2,#1c1512);--acc:#ff4a1c;--acc2:light-dark(#c9300a,#ff7a55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:26px;margin:0 0 12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{cursor:pointer;border:1px solid var(--ink);background:var(--bg);border-radius:6px;padding:8px 14px;min-height:44px}
+button.pri{background:var(--ink);color:var(--bg)}
+button.x{border:0;min-height:40px;padding:4px 10px;color:var(--mut)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.note{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px}
+header h1{font-size:clamp(32px,5vw,52px)}
+header p{margin:4px 0 0;opacity:.9}
+.top{display:flex;gap:8px;flex-wrap:wrap}
+header button{border-color:#fff;background:transparent;color:#fff}
+header button.pri{background:#fff;color:#111}
+</style>
+<header><div class="wrap">
+<div><h1>Precificação de microrrevestimento</h1><p>Custo, margem e cenários por m² — BKP Construtora</p></div>
+<div class="top"><button id="bSalvar" class="pri">Salvar simulação</button><button id="bCopiar">Copiar resumo</button><button id="bReset">Voltar ao quadro</button></div>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0;border-bottom:1px solid var(--line)}
+.kpi{padding:18px 20px 18px 0}
+.kpi .l{font-size:14px;color:var(--mut)}
+.kpi .big{font-size:clamp(34px,4.6vw,48px)}
+.kpi .s{font-size:14px}
+.neg{color:var(--acc2)}
+.comp{margin:18px 0 6px;display:flex;height:42px;border-radius:4px;overflow:hidden}
+.comp div{height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:22px}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.sims{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.sims span{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;padding:2px 2px 2px 12px;font-size:14px}
+.sims button{min-height:36px;border:0;padding:4px 10px}
+</style>
+<section class="wrap">
+<div class="hero" id="hero"></div>
+<div class="comp" id="comp"></div>
+<div class="leg" id="leg"></div>
+<div class="sims" id="sims"></div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:32px;padding-bottom:40px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;border-top:2px solid var(--ink);padding:14px 0 18px;margin:0}
+legend{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:22px;padding-right:10px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+label{display:block;font-size:14px;color:var(--mut)}
+label input,label select{margin-top:3px;color:var(--ink)}
+.rows{display:grid;gap:6px}
+.row{display:grid;gap:6px;align-items:center}
+.r-imp{grid-template-columns:minmax(0,1.4fr) 1fr 1fr auto}
+.r-mat{grid-template-columns:minmax(0,1.6fr) 1fr .9fr 1fr auto}
+.r-fix{grid-template-columns:minmax(0,2fr) 1fr auto}
+.hd{font-size:12px;color:var(--mut)}
+.add{margin-top:8px;min-height:36px;padding:4px 12px;font-size:14px}
+.tog{display:flex;gap:6px;margin-bottom:10px}
+.tog button{min-height:36px;padding:4px 12px;font-size:14px}
+.tog button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sub{font-size:14px;margin-top:8px}
+.res section{margin-bottom:30px}
+.mx td{font-variant-numeric:tabular-nums}
+.mx td.ok{font-weight:600}
+.mx td.lo{color:var(--acc2)}
+.mx td.bad{background:var(--acc);color:#fff}
+.mx td.cur{outline:2px solid var(--ink);outline-offset:-2px}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.lists{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.lists input{width:110px}
+</style>
+<div class="wrap main">
+<div id="ins">
+<fieldset><legend>Preço e produção</legend>
+<div class="g2">
+<label>Preço de venda (R$/m²)<input id="preco" data-k="preco" inputmode="decimal"></label>
+<label>Produção no mês (m²)<input id="prod" data-k="prod" inputmode="decimal"></label>
+<label>Meta de margem bruta (%)<input id="meta" data-k="meta" inputmode="decimal"></label>
+<label>Perdas de material (%)<input id="perdas" data-k="perdas" inputmode="decimal"></label>
+</div></fieldset>
+
+<fieldset><legend>Impostos sobre a receita</legend>
+<div class="row r-imp hd"><span>Tributo</span><span>Alíquota %</span><span>Base %</span><span></span></div>
+<div class="rows" id="L-imp"></div>
+<button class="add" data-add="imp">+ tributo</button>
+<div class="sub" id="impTot"></div>
+<div class="g2" style="margin-top:10px"><label>IRPJ + CSLL sobre o lucro (%)<input data-k="ircs" inputmode="decimal"></label></div>
+</fieldset>
+
+<fieldset><legend>Materiais por m²</legend>
+<div class="row r-mat hd"><span>Item</span><span>Consumo/m²</span><span>Unidade</span><span id="hp">Preço</span><span></span></div>
+<div class="rows" id="L-mat"></div>
+<button class="add" data-add="mat">+ material</button>
+<div class="sub" id="matTot"></div>
+</fieldset>
+
+<fieldset><legend>Mão de obra (mês)</legend>
+<div class="g2">
+<label>Salários (R$/mês)<input data-k="folha" inputmode="decimal"></label>
+<label>Fator de encargos e provisões<input data-k="enc" inputmode="decimal"></label>
+<label>Alimentação e hospedagem (R$/mês)<input data-k="alim" inputmode="decimal"></label>
+</div><div class="sub" id="moTot"></div></fieldset>
+
+<fieldset><legend>Combustível</legend>
+<div class="tog"><button data-cm="fixo">Valor fixo no mês</button><button data-cm="var">Litros por m²</button></div>
+<div class="g2" id="cFixo"><label>Combustível (R$/mês)<input data-k="combMes" inputmode="decimal"></label></div>
+<div class="g2" id="cVar"><label>Consumo (L/m²)<input data-k="combL" inputmode="decimal"></label><label>Diesel (R$/L)<input data-k="combP" inputmode="decimal"></label></div>
+<div class="sub note">Com litros por m², o custo acompanha a produção — mais realista para cenários altos.</div>
+</fieldset>
+
+<fieldset><legend>Estrutura do canteiro (mês)</legend>
+<div class="rows" id="L-fix"></div><button class="add" data-add="fix">+ item</button><div class="sub" id="fixTot"></div></fieldset>
+
+<fieldset><legend>Equipamentos (mês)</legend>
+<div class="note" style="margin-bottom:8px">Aluguel, ou depreciação + manutenção + seguro dos próprios.</div>
+<div class="rows" id="L-eq"></div><button class="add" data-add="eq">+ equipamento</button><div class="sub" id="eqTot"></div></fieldset>
+
+<fieldset><legend>Outros custos (mês)</legend>
+<div class="note" style="margin-bottom:8px">Rateio da sede, mobilização, sinalização, ensaios, EPI…</div>
+<div class="rows" id="L-out"></div><button class="add" data-add="out">+ item</button><div class="sub" id="outTot"></div></fieldset>
+</div>
+
+<div class="res">
+<section><h2>Custo por m² em cada produção</h2>
+<div class="lists"><span class="note">Produções (m²/mês):</span><input id="cenProd" inputmode="numeric"></div>
+<div class="scroll"><table id="tCen"></table></div></section>
+
+<section><h2>Margem bruta por preço e produção</h2>
+<div class="lists"><span class="note">Preços (R$/m²):</span><input id="cenPreco" inputmode="decimal" style="width:190px"></div>
+<div class="scroll"><table class="mx" id="tMx"></table></div>
+<p class="note">Negrito: atinge a meta. Vermelho: abaixo da meta. Fundo vermelho: prejuízo. Contorno: cenário atual.</p></section>
+
+<section><h2>DRE do mês</h2>
+<div class="scroll"><table id="tDre"></table></div>
+<p class="note">IRPJ/CSLL como percentual simples sobre o lucro — estimativa; o cálculo real depende do lucro da empresa toda.</p></section>
+</div>
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px}
+#dlg>div{background:var(--bg);border-radius:8px;padding:20px;width:min(100%,380px)}
+</style>
+<div id="toast"></div>
+<div id="dlg"><div><h2>Salvar simulação</h2><label>Nome<input id="dNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
+<div class="top" style="margin-top:14px"><button class="pri" id="dOk">Salvar</button><button id="dNo">Cancelar</button></div></div></div>
+
+<script>
+{
+const D={preco:15,prod:40000,meta:25,perdas:0,ircs:34,
+imp:[{n:'PIS',a:1.65,b:100},{n:'COFINS',a:7.6,b:100},{n:'ISS',a:5,b:50}],
+mat:[{n:'Emulsão RC-1C',c:1,u:'L',p:5.4},{n:'Pó de pedra',c:9,u:'kg',p:60},{n:'Pedrisco',c:3,u:'kg',p:80},{n:'Frete agregados',c:12,u:'kg',p:45},{n:'Cal',c:0.04,u:'kg',p:1000}],
+folha:35000,enc:1.6,alim:21600,cm:'fixo',combMes:10000,combL:0.3,combP:6.5,
+fix:[{n:'Aluguel',v:5000},{n:'Energia',v:500},{n:'Água',v:300},{n:'Internet',v:200},{n:'Mercado',v:1000}],
+eq:[{n:'Usina de microrrevestimento',v:0},{n:'Pá carregadeira',v:0},{n:'Caminhão-pipa',v:0},{n:'Vassoura mecânica',v:0}],
+out:[{n:'Rateio administração central',v:0},{n:'Mobilização (rateio mensal)',v:0}],
+cenProd:[30000,40000,50000,60000,70000,80000],cenPreco:[12,13,14,15,16,17]};
+const U={L:{f:1,t:'R$/L'},kg:{f:.001,t:'R$/t'},t:{f:1,t:'R$/t'},m3:{f:1,t:'R$/m³'},un:{f:1,t:'R$/un'}};
+const KEY='bkp-mraf-v1',SK='bkp-mraf-sims-v1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S=Object.assign(clone(D),ls.get(KEY)||{});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=s=>{s=String(s).trim().replace(/\s|R\$|%/g,'');if(!s)return 0;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const v=parseFloat(s);return isFinite(v)?v:0};
+const fi=v=>(+v).toLocaleString('pt-BR',{maximumFractionDigits:4});
+const r2=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const R=v=>'R$ '+r2(v);
+const R0=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
+const P=v=>(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const N=v=>Math.round(v).toLocaleString('pt-BR');
+const sum=(a,k='v')=>a.reduce((s,x)=>s+(+x[k]||0),0);
+
+function calc(p,q){
+ const tx=S.imp.reduce((s,x)=>s+x.a*x.b/1e4,0);
+ const imp=p*tx;
+ const mat=S.mat.reduce((s,x)=>s+x.c*x.p*(U[x.u]||U.un).f,0)*(1+S.perdas/100);
+ const moM=S.folha*S.enc+S.alim;
+ const cbV=S.cm==='var'?S.combL*S.combP:0, cbM=S.cm==='fixo'?S.combMes:0;
+ const fx=sum(S.fix),eq=sum(S.eq),ot=sum(S.out);
+ const fixM=moM+cbM+fx+eq+ot, varU=mat+cbV;
+ q=Math.max(q,1);
+ const it={imp,mat,mo:moM/q,comb:cbV+cbM/q,est:fx/q,eq:eq/q,out:ot/q};
+ const custo=Object.values(it).reduce((a,b)=>a+b,0);
+ const mg=p-custo,cont=p-imp-varU;
+ return{tx,it,custo,mg,pct:mg/p,lucro:mg*q,fixM,varU,cont,be:cont>0?fixM/cont:Infinity,
+  pmin:(1-tx-S.meta/100)>0?(varU+fixM/q)/(1-tx-S.meta/100):Infinity};
+}
+const NM={imp:'Impostos',mat:'Material',mo:'Mão de obra',comb:'Combustível',est:'Estrutura',eq:'Equipamentos',out:'Outros'};
+const CO={imp:'#8a817c',mat:'#111',mo:'#4a4440',comb:'#b5aca6',est:'#d6cfca',eq:'#6b625d',out:'#e9e4e0',mg:'#ff4a1c'};
+
+function rowsHTML(k){
+ return S[k].map((x,i)=>k==='imp'
+ ?`<div class="row r-imp"><input aria-label="Tributo" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Alíquota" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="a" value="${fi(x.a)}"><input aria-label="Base" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="b" value="${fi(x.b)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`
+ :k==='mat'
+ ?`<div class="row r-mat"><input aria-label="Item" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Consumo" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="c" value="${fi(x.c)}"><select aria-label="Unidade" data-l="${k}" data-i="${i}" data-f="u">${Object.keys(U).map(u=>`<option ${u===x.u?'selected':''} value="${u}">${u==='m3'?'m³':u}</option>`).join('')}</select><input aria-label="Preço ${U[x.u].t}" title="${U[x.u].t}" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="p" value="${fi(x.p)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`
+ :`<div class="row r-fix"><input aria-label="Item" data-l="${k}" data-i="${i}" data-f="n" value="${esc(x.n)}"><input aria-label="Valor mensal" inputmode="decimal" data-l="${k}" data-i="${i}" data-f="v" value="${fi(x.v)}"><button class="x" aria-label="Remover" data-del="${k}" data-i="${i}">✕</button></div>`).join('');
+}
+function drawInputs(){
+ ['imp','mat','fix','eq','out'].forEach(k=>$('L-'+k).innerHTML=rowsHTML(k));
+ document.querySelectorAll('[data-k]').forEach(e=>e.value=fi(S[e.dataset.k]));
+ $('cenProd').value=S.cenProd.map(N).join('; ');
+ $('cenPreco').value=S.cenPreco.map(fi).join('; ');
+ drawTog();
+}
+function drawTog(){
+ document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===S.cm));
+ $('cFixo').style.display=S.cm==='fixo'?'':'none';$('cVar').style.display=S.cm==='var'?'':'none';
+}
+
+function draw(){
+ ls.set(KEY,S);
+ const c=calc(S.preco,S.prod);
+ $('hp').textContent='Preço';
+ $('impTot').textContent=`Carga total: ${P(c.tx)} da receita = ${R(c.it.imp)}/m²`;
+ $('matTot').textContent=`Material: ${R(c.it.mat)}/m²`+(S.perdas?` (com ${fi(S.perdas)}% de perdas)`:'')+' · preço em R$/L, R$/t ou R$/m³ conforme a unidade';
+ $('moTot').textContent=`Folha com encargos + alimentação: ${R0(S.folha*S.enc+S.alim)}/mês`;
+ $('fixTot').textContent=`Total: ${R0(sum(S.fix))}/mês`;
+ $('eqTot').textContent=`Total: ${R0(sum(S.eq))}/mês`;
+ $('outTot').textContent=`Total: ${R0(sum(S.out))}/mês`;
+ const ok=c.pct>=S.meta/100;
+ $('hero').innerHTML=[
+  ['Custo total',R(c.custo),'por m² a '+N(S.prod)+' m²/mês'],
+  ['Margem bruta',`<span class="${c.mg<0?'neg':''}">${R(c.mg)}</span>`,`<span class="${ok?'':'neg'}">${P(c.pct)} do preço · meta ${fi(S.meta)}%</span>`],
+  ['Lucro bruto no mês',`<span class="${c.lucro<0?'neg':''}">${R0(c.lucro)}</span>`,'antes de IRPJ/CSLL'],
+  ['Ponto de equilíbrio',isFinite(c.be)?N(c.be)+' m²':'—','por mês, ao preço atual'],
+  ['Preço para a meta',isFinite(c.pmin)?R(c.pmin):'—','por m² a '+N(S.prod)+' m²/mês']
+ ].map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="big">${v}</div><div class="s">${s}</div></div>`).join('');
+ const parts=Object.entries(c.it).concat([['mg',Math.max(c.mg,0)]]);
+ const tot=parts.reduce((a,[,v])=>a+v,0)||1;
+ $('comp').innerHTML=parts.map(([k,v])=>v>0?`<div title="${k==='mg'?'Margem':NM[k]}: ${R(v)}" style="width:${v/tot*100}%;background:${CO[k]}"></div>`:'').join('');
+ $('leg').innerHTML=parts.map(([k,v])=>`<span><i style="background:${CO[k]}"></i>${k==='mg'?'<b>Margem</b>':NM[k]} ${R(k==='mg'?c.mg:v)}</span>`).join('');
+ // cenários
+ const cs=S.cenProd.map(q=>calc(S.preco,q));
+ $('tCen').innerHTML=`<thead><tr><th>R$/m²</th>${S.cenProd.map(q=>`<th>${N(q)} m²</th>`).join('')}</tr></thead><tbody>`+
+  Object.keys(NM).map(k=>`<tr><td>${NM[k]}</td>${cs.map(x=>`<td>${r2(x.it[k])}</td>`).join('')}</tr>`).join('')+
+  `<tr class="tot"><td>Custo total</td>${cs.map(x=>`<td>${r2(x.custo)}</td>`).join('')}</tr>`+
+  `<tr><td>Margem/m²</td>${cs.map(x=>`<td class="${x.mg<0?'neg':''}">${r2(x.mg)}</td>`).join('')}</tr>`+
+  `<tr><td>Margem %</td>${cs.map(x=>`<td>${P(x.pct)}</td>`).join('')}</tr>`+
+  `<tr><td>Lucro no mês</td>${cs.map(x=>`<td>${R0(x.lucro)}</td>`).join('')}</tr></tbody>`;
+ $('tMx').innerHTML=`<thead><tr><th>Preço \\ Produção</th>${S.cenProd.map(q=>`<th>${N(q)}</th>`).join('')}</tr></thead><tbody>`+
+  S.cenPreco.map(p=>`<tr><td>${R(p)}</td>${S.cenProd.map(q=>{const x=calc(p,q);const cl=(x.mg<0?'bad':x.pct>=S.meta/100?'ok':'lo')+(p===S.preco&&q===S.prod?' cur':'');return`<td class="${cl}" title="${R(x.mg)}/m² · ${R0(x.lucro)}/mês">${P(x.pct)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
+ const rb=S.preco*S.prod,ded=c.it.imp*S.prod,rl=rb-ded,csp=(c.custo-c.it.imp)*S.prod,lb=rl-csp,ir=Math.max(lb,0)*S.ircs/100;
+ $('tDre').innerHTML=`<thead><tr><th></th><th>R$ no mês</th><th>R$/m²</th><th>% receita bruta</th></tr></thead><tbody>`+
+  [['Receita bruta',rb],['(−) Impostos sobre a receita',-ded],['Receita líquida',rl,1],['(−) Custo do serviço prestado',-csp],['Lucro bruto',lb,1],['(−) IRPJ/CSLL estimado',-ir],['Lucro após IRPJ/CSLL',lb-ir,1]]
+  .map(([n,v,t])=>`<tr class="${t?'tot':''}"><td>${n}</td><td class="${v<0&&t?'neg':''}">${R0(v)}</td><td>${r2(v/S.prod)}</td><td>${P(v/rb)}</td></tr>`).join('')+'</tbody>';
+ drawSims();
+}
+function drawSims(){
+ const L=ls.get(SK)||[];
+ $('sims').innerHTML=L.length?'<span class="note" style="border:0;padding:0">Simulações salvas:</span>'+L.map((s,i)=>`<span><button data-load="${i}">${esc(s.nome)}</button><button aria-label="Excluir ${esc(s.nome)}" data-rm="${i}">✕</button></span>`).join(''):'';
+}
+
+document.addEventListener('input',e=>{
+ const t=e.target,d=t.dataset;
+ if(d.k){S[d.k]=num(t.value)}
+ else if(d.l){const it=S[d.l][+d.i];it[d.f]=d.f==='n'||d.f==='u'?t.value:num(t.value);if(d.f==='u'){t.nextElementSibling.title=U[t.value].t}}
+ else if(t.id==='cenProd'){const a=t.value.split(/[;\s]+/).map(num).filter(v=>v>0);if(a.length)S.cenProd=a}
+ else if(t.id==='cenPreco'){const a=t.value.split(/;\s*|\s+/).map(num).filter(v=>v>0);if(a.length)S.cenPreco=a}
+ else return;
+ draw();
+});
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1800)};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.add){S[d.add].push(d.add==='imp'?{n:'',a:0,b:100}:d.add==='mat'?{n:'',c:0,u:'kg',p:0}:{n:'',v:0});drawInputs();draw();const L=$('L-'+d.add).lastElementChild;L&&L.querySelector('input').focus()}
+ else if(d.del){S[d.del].splice(+d.i,1);drawInputs();draw()}
+ else if(d.cm){S.cm=d.cm;drawTog();draw()}
+ else if(d.load){const s=(ls.get(SK)||[])[+d.load];if(s){S=Object.assign(clone(D),clone(s.S));drawInputs();draw();toast('Simulação carregada')}}
+ else if(d.rm){const L=ls.get(SK)||[];L.splice(+d.rm,1);ls.set(SK,L);drawSims()}
+ else if(b.id==='bReset'){S=clone(D);drawInputs();draw();toast('Valores do quadro restaurados')}
+ else if(b.id==='bSalvar'){$('dlg').style.display='grid';$('dNome').value='';$('dNome').focus()}
+ else if(b.id==='dNo'){$('dlg').style.display='none'}
+ else if(b.id==='dOk'){const n=$('dNome').value.trim()||('Simulação '+new Date().toLocaleDateString('pt-BR'));const L=ls.get(SK)||[];L.push({nome:n,S:clone(S)});ls.set(SK,L);$('dlg').style.display='none';drawSims();toast('Simulação salva neste navegador')}
+ else if(b.id==='bCopiar'){
+  const c=calc(S.preco,S.prod);
+  const txt=`Precificação MRAF — ${N(S.prod)} m²/mês a ${R(S.preco)}/m²\n`+Object.keys(NM).map(k=>`${NM[k]}: ${R(c.it[k])}/m²`).join('\n')+`\nCusto total: ${R(c.custo)}/m²\nMargem bruta: ${R(c.mg)}/m² (${P(c.pct)})\nLucro bruto no mês: ${R0(c.lucro)}\nPonto de equilíbrio: ${isFinite(c.be)?N(c.be)+' m²/mês':'—'}\nPreço para meta de ${fi(S.meta)}%: ${isFinite(c.pmin)?R(c.pmin):'—'}/m²`;
+  navigator.clipboard.writeText(txt).then(()=>toast('Resumo copiado'),()=>toast('Não foi possível copiar'));
+ }
+});
+$('dNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('dOk').click();if(e.key==='Escape')$('dNo').click()});
+drawInputs();draw();
+}
+</script>
+</body>
+</html>
