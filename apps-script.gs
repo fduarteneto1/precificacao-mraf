@@ -1,7 +1,6 @@
 // Apps Script da planilha "BKP - Simulações Precificação MRAF"
-// Cole este código em Extensões > Apps Script, troque a SENHA e implante como App da Web.
-
-const SENHA = 'TROQUE_ESTA_SENHA'; // senha da equipe — a mesma que será digitada na aba Relatórios
+// Cole este código em Extensões > Apps Script e implante como App da Web.
+// A senha da equipe fica em Configurações do projeto > Propriedades do script, com o nome SENHA.
 const ABA = 'Simulações';
 const CAB = ['ID', 'Nome', 'Salva em', 'Preço R$/m²', 'Produção m²/mês', 'Custo R$/m²', 'Margem R$/m²',
   'Margem %', 'Lucro no mês R$', 'Meta %', 'Meta', 'Dados (não editar)'];
@@ -33,6 +32,8 @@ function doGet() {
 function doPost(e) {
   let r;
   try { r = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, erro: 'pedido inválido' }); }
+  const SENHA = PropertiesService.getScriptProperties().getProperty('SENHA');
+  if (!SENHA) return out_({ ok: false, erro: 'senha ainda não cadastrada no script (propriedade SENHA)' });
   if (String(r.senha) !== SENHA) return out_({ ok: false, erro: 'senha' });
 
   const lock = LockService.getScriptLock();
