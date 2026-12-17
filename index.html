@@ -53,7 +53,7 @@ header button.pri:hover{background:var(--ind)}
 </style>
 <header><div class="wrap">
 <div class="brand"><div class="mark">BKP</div><div><div class="eyebrow">BKP Construtora · Microrrevestimento asfáltico a frio</div><h1>Precificação de MRAF</h1></div></div>
-<div class="top"><button id="bPdf" class="pri">Gerar PDF</button><button id="bSalvar">Salvar simulação</button><button id="bCopiar">Copiar resumo</button><button id="bReset">Restaurar padrão</button></div>
+<div class="top"><button id="bPdf" class="pri">PDF da precificação</button><button id="bMat">PDF de materiais</button><button id="bSalvar">Salvar simulação</button><button id="bCopiar">Copiar resumo</button><button id="bReset">Restaurar padrão</button></div>
 </div></header>
 
 <style>
@@ -149,6 +149,8 @@ tr.tot td{font-weight:600;border-top:1px solid var(--g300);background:var(--g100
 <div class="row r-mat hd"><span>Item</span><span>Consumo/m²</span><span>Unidade</span><span id="hp">Preço</span><span></span></div>
 <div class="rows" id="L-mat"></div>
 <button class="add" data-add="mat">+ Material</button>
+<div class="hd" id="matHd" style="margin:18px 0 6px"></div>
+<div class="scroll"><table id="tMat"></table></div>
 <div class="sub" id="matTot"></div>
 </fieldset>
 
@@ -241,8 +243,18 @@ body>*:not(#rep){display:none!important}
 <div style="display:grid;gap:12px"><label>Título<input id="pNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
 <label>Obra / cliente (opcional)<input id="pCli" placeholder="Ex.: MT-130 — trecho Primavera do Leste"></label>
 <label>Observações (opcional)<textarea id="pObs" rows="3" placeholder="Premissas, validade, condições…"></textarea></label></div>
-<p class="note" id="pFrame" style="display:none;margin:12px 0 0">Aqui no Claude o navegador bloqueia a impressão. Abra a ferramenta pelo link do GitHub (fduarteneto1.github.io/precificacao-mraf) para gerar o PDF.</p>
+<p class="note" id="pFrame" style="display:none;margin:12px 0 0">O relatório abre em uma aba nova para impressão. Se o navegador bloquear o pop-up, libere e clique de novo.</p>
 <div class="top" style="margin-top:16px;justify-content:flex-end"><button id="pNo">Cancelar</button><button class="pri" id="pOk">Gerar PDF</button></div></div></div>
+<div id="dlgM" class="dlg"><div style="width:min(100%,460px)"><h2>PDF de materiais</h2>
+<div style="display:grid;gap:12px">
+<label>Obra<input id="mObra" placeholder="Ex.: MT-130 — lote 3"></label>
+<label>Local da obra<input id="mLocal" placeholder="Ex.: MT-130, km 12 ao km 28 — Primavera do Leste/MT"></label>
+<div class="g2"><label>Área planejada (m²)<input id="mArea" inputmode="decimal"></label><label>Perdas (%)<input id="mPerdas" inputmode="decimal"></label></div>
+<label>Observações (opcional)<textarea id="mObs" rows="3" placeholder="Prazo de execução, condições de entrega, responsável…"></textarea></label>
+<label style="display:flex;gap:8px;align-items:center;color:var(--g700)"><input type="checkbox" id="mPreco" checked style="width:auto;min-height:0;margin:0">Mostrar preços e custos</label>
+</div>
+<p class="note" id="mFrame" style="display:none;margin:12px 0 0">O relatório abre em uma aba nova para impressão. Se o navegador bloquear o pop-up, libere e clique de novo.</p>
+<div class="top" style="margin-top:16px;justify-content:flex-end"><button id="mNo">Cancelar</button><button class="pri" id="mOk">Gerar PDF</button></div></div></div>
 <div id="dlg" class="dlg"><div><h2>Salvar simulação</h2><label>Nome<input id="dNome" placeholder="Ex.: Licitação SINFRA lote 3"></label>
 <div class="top" style="margin-top:16px;justify-content:flex-end"><button id="dNo">Cancelar</button><button class="pri" id="dOk">Salvar</button></div></div></div>
 
@@ -273,6 +285,29 @@ const R0=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
 const P=v=>(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
 const N=v=>Math.round(v).toLocaleString('pt-BR');
 const sum=(a,k='v')=>a.reduce((s,x)=>s+(+x[k]||0),0);
+const UQ={L:'L',kg:'kg',t:'t',m3:'m³',sc:'kg',un:'un'};
+function qtd(u,v){
+ if(u==='kg')return v>=1000?fi(+(v/1000).toFixed(3))+' t':N(v)+' kg';
+ if(u==='sc')return N(Math.ceil(v/20))+' sc';
+ if(u==='t')return fi(+v.toFixed(3))+' t';
+ if(u==='m3')return fi(+v.toFixed(2))+' m³';
+ if(u==='L')return N(v)+' L';
+ return N(v)+' un';
+}
+function qtd2(u,v){
+ if(u==='kg')return v>=1000?N(v)+' kg':'';
+ if(u==='sc')return N(v)+' kg';
+ if(u==='t')return N(v*1000)+' kg';
+ if(u==='L')return v>=1000?fi(+(v/1000).toFixed(2))+' m³':'';
+ return '';
+}
+function drawMat(c){
+ const q=Math.max(S.prod,0),pf=1+S.perdas/100;
+ $('matHd').textContent=`Quantidade total para ${N(S.prod)} m²/mês`+(S.perdas?` · inclui ${fi(S.perdas)}% de perdas`:'');
+ const rows=S.mat.map(x=>{const u=U[x.u]||U.un,qm=x.c*pf*q,cu=x.c*x.p*u.f*pf,sec=qtd2(x.u,qm);
+  return`<tr><td>${esc(x.n||'—')}</td><td>${fi(x.c)} ${UQ[x.u]||'un'}</td><td><b>${qtd(x.u,qm)}</b>${sec?` <span class="note">(${sec})</span>`:''}</td><td>${r2(cu)}</td><td>${R0(cu*q)}</td></tr>`}).join('');
+ $('tMat').innerHTML=`<thead><tr><th>Item</th><th>Consumo/m²</th><th>Quantidade no mês</th><th>R$/m²</th><th>R$ no mês</th></tr></thead><tbody>${rows}<tr class="tot"><td>Total</td><td></td><td></td><td>${r2(c.it.mat)}</td><td>${R0(c.it.mat*q)}</td></tr></tbody>`;
+}
 
 function calc(p,q){
  const tx=S.imp.reduce((s,x)=>s+x.a*x.b/1e4,0);
@@ -317,6 +352,7 @@ function draw(){
  $('hp').textContent='Preço';
  $('impTot').textContent=`Carga total: ${P(c.tx)} da receita = ${R(c.it.imp)}/m²`;
  $('matTot').textContent=`Material: ${R(c.it.mat)}/m²`+(S.perdas?` (com ${fi(S.perdas)}% de perdas)`:'')+' · preço em R$/L, R$/t, R$/m³ ou R$/sc (saco de 20 kg) conforme a unidade';
+ drawMat(c);
  $('moTot').textContent=`Folha com encargos + alimentação: ${R0(S.folha*S.enc+S.alim)}/mês`;
  $('fixTot').textContent=`Total: ${R0(sum(S.fix))}/mês`;
  $('eqTot').textContent=`Total: ${R0(sum(S.eq))}/mês`;
@@ -382,6 +418,57 @@ document.addEventListener('click',e=>{
  }
 });
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const RCSS=`@page{size:A4;margin:12mm 12mm 14mm}
+*{box-sizing:border-box}
+body{margin:0;background:#F3F4F6;color:#111827;font:9.5pt/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"tnum" 1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#bar{position:sticky;top:0;z-index:2;background:#111827;color:#fff;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;font-size:10.5pt}
+#bar button{font:inherit;font-size:10pt;cursor:pointer;border:0;background:#fff;color:#111827;border-radius:6px;padding:7px 14px;font-weight:600}
+#pg{background:#fff;max-width:210mm;margin:16px auto;padding:12mm;box-shadow:0 2px 12px rgba(17,24,39,.12)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.tot td{font-weight:600;border-top:1px solid #D1D5DB;background:#F3F4F6}
+.note{font-size:7.5pt;color:#6B7280}
+.neg{font-weight:600}
+#rep .rh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:12px}
+#rep .rh .mk{display:inline-grid;place-items:center;width:30px;height:30px;background:#111827;color:#fff;border-radius:6px;font-weight:700;font-size:8.5pt;margin-right:10px;vertical-align:middle}
+#rep h1{font-size:15pt;display:inline;vertical-align:middle;margin:0}
+#rep .ey{font-size:7.5pt;color:#6B7280;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+#rep .meta{text-align:right;font-size:8.5pt;color:#374151}
+#rep h2{font-size:10.5pt;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid #E5E7EB}
+#rep .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#rep .kp div{border:1px solid #E5E7EB;border-radius:6px;padding:7px 8px}
+#rep .kp div.hl{background:#EEF2FF;border-color:#E0E7FF}
+#rep .kp b{display:block;font-size:12.5pt;margin:2px 0}
+#rep .kp span{font-size:7.5pt;color:#6B7280}
+#rep .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#rep table{font-size:8.5pt;width:100%}
+#rep th,#rep td{padding:3.5px 5px;white-space:normal;border-bottom:1px solid #E5E7EB}
+#rep thead th{font-size:7.5pt;background:#F3F4F6;color:#374151}
+#rep .mx td.ok{background:#EEF2FF}
+#rep .mx td.bad{background:#374151;color:#fff}
+#rep .mx td.cur{box-shadow:inset 0 0 0 1.5px #111827}
+#rep .bar{display:flex;gap:1.5px;height:9px;border-radius:5px;overflow:hidden;margin:6px 0;border:1px solid #E5E7EB}
+#rep .obs{border:1px solid #E5E7EB;border-radius:6px;padding:8px 10px;white-space:pre-wrap;background:#F3F4F6}
+#rep section{break-inside:avoid}
+#rep .ft{margin-top:14px;font-size:7.5pt;color:#6B7280;border-top:1px solid #E5E7EB;padding-top:6px}
+@media print{body{background:#fff}#bar{display:none}#pg{margin:0;padding:0;max-width:none;box-shadow:none}}`;
+function openRep(tit,html){
+ const doc=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tit)}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${RCSS}</style></head><body><div id="bar"><span>Relatório pronto — na janela de impressão escolha <b>Salvar como PDF</b></span><button onclick="window.print()">Imprimir / Salvar em PDF</button></div><div id="pg"><div id="rep">${html}</div></div><script>setTimeout(function(){try{window.print()}catch(e){}},700);<\/script></body></html>`;
+ let w=null;try{w=window.open('','_blank')}catch(e){}
+ if(w&&w.document){try{w.document.open();w.document.write(doc);w.document.close();w.focus();toast('Relatório aberto em uma aba nova');return 1}catch(e){}}
+ try{const b=new Blob([doc],{type:'text/html;charset=utf-8'}),a=document.createElement('a'),u=URL.createObjectURL(b);
+  a.href=u;a.download=tit.replace(/[\\/:*?"<>|]/g,'')+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  toast('Pop-up bloqueado — relatório baixado; abra o arquivo e use Ctrl+P');return 1}catch(e){}
+ return 0;
+}
+function emit(tit,H){
+ $('rep').innerHTML=H;
+ if(openRep(tit,H))return;
+ const old=document.title;document.title=tit.replace(/[\\/:*?"<>|]/g,'');
+ addEventListener('afterprint',()=>{document.title=old},{once:true});
+ setTimeout(()=>{try{window.print()}catch(e){toast('Não foi possível abrir a impressão')}},50);
+}
 function report(){
  const c=calc(S.preco,S.prod),ok=c.pct>=S.meta/100,now=new Date();
  const tit=$('pNome').value.trim()||'Simulação de precificação',cli=$('pCli').value.trim(),obs=$('pObs').value.trim();
@@ -391,37 +478,61 @@ function report(){
  const fixL=(t,a)=>a.filter(x=>+x.v).map(x=>[esc(x.n||t),R0(x.v)]);
  const fixRows=[...fixL('Estrutura',S.fix),...fixL('Equipamento',S.eq),...fixL('Outros',S.out)];
  const comb=S.cm==='var'?`${fi(S.combL)} L/m² × ${R(S.combP)}/L`:`${R0(S.combMes)}/mês (valor fixo)`;
- $('rep').innerHTML=`
+ const H=`
 <div class="rh"><div><div class="ey">BKP Construtora · Microrrevestimento asfáltico a frio</div><span class="mk">BKP</span><h1>${esc(tit)}</h1>${cli?`<div style="margin-top:4px;color:#374151">${esc(cli)}</div>`:''}</div>
 <div class="meta">Emitido em ${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}<br>Preço ${R(S.preco)}/m² · Produção ${N(S.prod)} m²/mês</div></div>
 <section><div class="kp">${kp.map(([l,v,s,h])=>`<div class="${h?'hl':''}"><span>${l}</span><b>${v}</b><span>${h?(ok?'Meta atingida · ':'Abaixo da meta · '):''}${s}</span></div>`).join('')}</div></section>
 <section><h2>Composição do preço por m²</h2>
 <div class="bar">${parts.map(([k,v])=>v>0?`<div style="width:${v/tot*100}%;background:${CO[k]}"></div>`:'').join('')}</div>
 ${tb(['Parcela','R$/m²','% do preço','R$ no mês'],parts.map(([k,v])=>[k==='mg'?'<b>Margem bruta</b>':NM[k],r2(k==='mg'?c.mg:v),P((k==='mg'?c.mg:v)/S.preco),R0((k==='mg'?c.mg:v)*S.prod)]))}</section>
+<section><h2>Materiais — consumo e quantidade para ${N(S.prod)} m²/mês</h2>${tb(['Item','Consumo/m²','Preço','Quantidade no mês','R$/m²','R$ no mês'],S.mat.map(x=>{const u=U[x.u]||U.un,pf=1+S.perdas/100,qm=x.c*pf*S.prod,cu=x.c*x.p*u.f*pf,sec=qtd2(x.u,qm);return[esc(x.n),fi(x.c)+' '+(UQ[x.u]||'un'),R(x.p)+u.t.slice(2),qtd(x.u,qm)+(sec?' ('+sec+')':''),r2(cu),R0(cu*S.prod)]}).concat([['<b>Total</b>','','','',`<b>${r2(c.it.mat)}</b>`,`<b>${R0(c.it.mat*S.prod)}</b>`]]))}
+${S.perdas?`<p class="ey" style="text-transform:none;letter-spacing:0;margin:4px 0 0">Quantidades incluem ${fi(S.perdas)}% de perdas</p>`:''}</section>
 <div class="two">
-<section><h2>Materiais por m²</h2>${tb(['Item','Consumo/m²','Preço','R$/m²'],S.mat.map(x=>{const u=U[x.u]||U.un;return[esc(x.n),fi(x.c)+' '+(x.u==='sc'?'kg':x.u==='m3'?'m³':x.u),R(x.p)+u.t.slice(2),r2(x.c*x.p*u.f*(1+S.perdas/100))]}))}
-${S.perdas?`<p class="ey" style="text-transform:none;letter-spacing:0;margin:4px 0 0">Inclui ${fi(S.perdas)}% de perdas</p>`:''}</section>
 <section><h2>Impostos sobre a receita</h2>${tb(['Tributo','Alíquota','Base','Efetivo'],S.imp.map(x=>[esc(x.n),fi(x.a)+'%',fi(x.b)+'%',P(x.a*x.b/1e4)]).concat([['<b>Total</b>','','',`<b>${P(c.tx)}</b>`]]))}
 <p style="margin:4px 0 0;font-size:8pt;color:#6B7280">IRPJ + CSLL estimado: ${fi(S.ircs)}% sobre o lucro</p></section>
-</div>
-<div class="two" style="grid-template-columns:1fr 1.25fr">
 <section><h2>Custos mensais</h2>${tb(['Item','R$/mês'],[['Mão de obra (folha × '+fi(S.enc)+' + alimentação)',R0(S.folha*S.enc+S.alim)],[S.cm==='var'?'Combustível ('+comb+')':'Combustível',S.cm==='var'?R0(S.combL*S.combP*S.prod):R0(S.combMes)],...fixRows])}</section>
-<section><h2>DRE do mês</h2>${$('tDre').outerHTML.replace('% receita bruta','% receita')}</section>
 </div>
+<section><h2>DRE do mês</h2>${$('tDre').outerHTML.replace('% receita bruta','% receita')}</section>
 <section><h2>Custo por m² em cada produção (preço ${R(S.preco)}/m²)</h2>${$('tCen').outerHTML}</section>
 <section><h2>Margem bruta por preço e produção</h2>${$('tMx').outerHTML}
 <p style="margin:4px 0 0;font-size:7.5pt;color:#6B7280">Fundo lilás: atinge a meta de ${fi(S.meta)}% · fundo escuro: prejuízo · contorno: cenário atual</p></section>
 ${obs?`<section><h2>Observações</h2><div class="obs">${esc(obs)}</div></section>`:''}
 <div class="ft">Estimativa gerencial para apoio à precificação. IRPJ/CSLL calculado como percentual simples sobre o lucro; o valor real depende do resultado da empresa.</div>`;
- const old=document.title;document.title=('Precificação MRAF - '+tit+' - '+now.toLocaleDateString('pt-BR').replace(/\//g,'-')).replace(/[\\/:*?"<>|]/g,'');
- addEventListener('afterprint',()=>{document.title=old},{once:true});
- setTimeout(()=>{try{window.print()}catch(e){toast('Não foi possível abrir a impressão')}},50);
+ emit('Precificação MRAF - '+tit+' - '+now.toLocaleDateString('pt-BR').replace(/\//g,'-'),H);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='bPdf'){$('pNome').value=curName;$('pFrame').style.display=inFrame?'':'none';$('dlgP').style.display='grid';$('pNome').focus()}
  else if(b.id==='pNo'){$('dlgP').style.display='none'}
  else if(b.id==='pOk'){$('dlgP').style.display='none';report()}
+ else if(b.id==='bMat'){if(!$('mObra').value)$('mObra').value=curName;$('mArea').value=fi(S.prod);$('mPerdas').value=fi(S.perdas);$('mFrame').style.display=inFrame?'':'none';$('dlgM').style.display='grid';$('mObra').focus()}
+ else if(b.id==='mNo'){$('dlgM').style.display='none'}
+ else if(b.id==='mOk'){$('dlgM').style.display='none';repMat()}
 });
+function repMat(){
+ const now=new Date();
+ const obra=$('mObra').value.trim(),loc=$('mLocal').value.trim(),obs=$('mObs').value.trim();
+ const area=Math.max(num($('mArea').value),0),pp=num($('mPerdas').value),pf=1+pp/100,shp=$('mPreco').checked;
+ const tb=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ const its=S.mat.filter(x=>(+x.c||0)>0);
+ const cu=x=>{const u=U[x.u]||U.un;return x.c*x.p*u.f*pf};
+ const totM=its.reduce((s,x)=>s+cu(x),0);
+ const head=['Item','Taxa de consumo','Quantidade para a área'].concat(shp?['Preço','Custo total']:[]);
+ const rows=its.map(x=>{const u=U[x.u]||U.un,qm=x.c*pf*area,sec=qtd2(x.u,qm);
+  const base=[esc(x.n||'—'),fi(x.c)+' '+(UQ[x.u]||'un')+'/m²','<b>'+qtd(x.u,qm)+'</b>'+(sec?' <span style="color:#6B7280">('+sec+')</span>':'')];
+  return shp?base.concat([R(x.p)+u.t.slice(2),R0(cu(x)*area)]):base});
+ if(shp&&its.length)rows.push(['<b>Total de materiais</b>','','',`<b>${r2(totM)}/m²</b>`,`<b>${R0(totM*area)}</b>`]);
+ const kp=[['Área planejada',N(area)+' m²'],['Perdas consideradas',fi(pp)+'%']].concat(shp?[['Materiais por m²',R(totM)],['Custo total de materiais',R0(totM*area)]]:[]);
+ const H=`
+<div class="rh"><div><div class="ey">BKP Construtora · Microrrevestimento asfáltico a frio</div><span class="mk">BKP</span><h1>Quantitativo de materiais</h1>${obra?`<div style="margin-top:4px;color:#374151"><b>${esc(obra)}</b></div>`:''}${loc?`<div style="margin-top:2px;color:#374151">${esc(loc)}</div>`:''}</div>
+<div class="meta">Emitido em ${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}<br>Área planejada ${N(area)} m²</div></div>
+<section><div class="kp" style="grid-template-columns:repeat(${kp.length},1fr)">${kp.map(([l,v])=>`<div><span>${l}</span><b>${v}</b></div>`).join('')}</div></section>
+<section><h2>Consumo e quantidade de materiais</h2>${tb(head,rows)}
+<p class="ey" style="text-transform:none;letter-spacing:0;margin:5px 0 0">Quantidade = taxa de consumo por m² × área planejada${pp?`, acrescida de ${fi(pp)}% de perdas`:' (sem perdas)'}. Cal em sacos de 20 kg, arredondada para saco inteiro.</p></section>
+${obs?`<section><h2>Observações</h2><div class="obs">${esc(obs)}</div></section>`:''}
+<div class="ft">Quantitativo estimado para programação de compra e execução. Conferir taxas de consumo com o traço aprovado em laboratório e as quantidades com a medição em campo.</div>`;
+ emit('Materiais MRAF - '+(obra||'quantitativo')+' - '+now.toLocaleDateString('pt-BR').replace(/\//g,'-'),H);
+}
+['mObra','mLocal','mArea','mPerdas'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('mOk').click();if(e.key==='Escape')$('mNo').click()}));
 $('pNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('pOk').click();if(e.key==='Escape')$('pNo').click()});
 $('dNome').addEventListener('keydown',e=>{if(e.key==='Enter')$('dOk').click();if(e.key==='Escape')$('dNo').click()});
 drawInputs();draw();
